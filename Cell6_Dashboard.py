@@ -1,6 +1,7 @@
 import requests
 import streamlit as st
 import time
+import os
 
 CLIENT_ID = "1D0NiL3cR12ibykGsukSNeX0aN5118Uh6nOjPKZk"
 CLIENT_SECRET = "8yqIuZx5BO34NUVtoPMkyUshh05W0X5xvCSvkibCYuxk6hL4rg5drvka7FR9OcGNAwgsAI9ry6I45RoxsA5lWZyz5OZiIAIxNqp7Hi32mEN0MZ8jOqjEE1F1Z70jnCj0"
@@ -9,15 +10,16 @@ TARGET_PRINTERS = ['Form4L-GentleHyena', 'Form4L-CandidNarwhal', 'Form4L-AquaDol
 
 # Pulling printer status, from this example: https://github.com/Formlabs/formlabs-api-python/blob/main/examples/hello-web-api.py
 
+st.set_page_config(page_title="Simple Print Farm", layout="centered")
+
+@st.cache_data(ttl=3000)
 def login_and_get_access_token():
     payload = {
         "grant_type": "client_credentials",
         "client_id": CLIENT_ID,
         "client_secret": CLIENT_SECRET,
     }
-    headers = {
-        "Content-Type": "application/x-www-form-urlencoded",
-    }
+    headers = {"Content-Type": "application/x-www-form-urlencoded"}
     response = requests.request(
         "POST",
         "https://api.formlabs.com/developer/v1/o/token/",
@@ -25,36 +27,66 @@ def login_and_get_access_token():
         headers=headers,
     )
     response.raise_for_status()
-    access_token = response.json()["access_token"]
-    return access_token
-
+    return response.json()["access_token"]
 
 def request_all_printers_status(access_token):
     headers = {"Authorization": f"Bearer {access_token}"}
     response = requests.request(
         "GET", "https://api.formlabs.com/developer/v1/printers/", headers=headers
     )
-    response.raise_for_status()
-    return response.json()
+    if response.status_code == 200:
+        return response.json()
+    else:
+        st.error(f"Failed to fetch data. Status code: {response.status_code}")
+        return []
 
 
-def output_printer_status(printers_status_json):
-    print("Status of all printers:")
-    for printer in printers_status_json:
-        serial = printer.get("serial")
-        if TARGET_PRINTERS and serial not in TARGET_PRINTERS:
-            continue
+# --- UI HELPERS ---
+def get_status_emoji(status):
+    status = status.lower()
+    if "printing" in status or "preparing" in status:
+        return "🟢" # Green
+    elif "idle" in status or "ready" in status:
+        return "🔵" # Blue
+    elif "paused" in status or "attention" in status:
+        return "🟡" # Yellow
+    elif "error" in status or "failed" in status:
+        return "🔴" # Red
+    return "⚪" # Gray - Offline
 
-        # Safely extract status using .get() to prevent KeyError if a printer is offline/unreachable
-        status = printer.get("printer_status", {}).get("status", "Unknown")
-        print(f"{serial}: {status}")
 
+@st.fragment(run_every=5)
+def display_list():
+    try:
+        access_token = login_and_get_access_token()
+        status_data = request_all_printers_status(access_token)
+    except Exception as e:
+        st.error(f"Authentication or Connection Error: {e}")
+        status_data = []
+
+    st.subheader("Live Printer Status")
+    
+    for serial in TARGET_PRINTERS:
+        printer = next((p for p in status_data if p.get("serial") == serial), None)
+        
+        if printer:
+            status = printer.get("printer_status", {}).get("status", "Unknown")
+        else:
+            status = "Offline"
+
+        display_name = serial.replace("Form4L-", "")
+        emoji = get_status_emoji(status)
+        
+        st.write(f"{emoji} **{display_name}**: {status}")
+
+def main():
+    st.title("Cell 6")
+
+    if not CLIENT_ID or not CLIENT_SECRET:
+        st.error("Set CLIENT_ID and CLIENT_SECRET")
+        st.stop()
+
+    display_list()
 
 if __name__ == "__main__":
-    if not CLIENT_ID or not CLIENT_SECRET:
-        raise ValueError(
-            "Please set CLIENT_ID and CLIENT_SECRET with your API client credentials"
-        )
-    access_token = login_and_get_access_token()
-    status_data = request_all_printers_status(access_token)
-    output_printer_status(status_data)
+    main()
