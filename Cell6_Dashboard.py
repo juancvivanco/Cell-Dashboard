@@ -1,9 +1,13 @@
 import requests
+import streamlit as st
+import time
 
 CLIENT_ID = "1D0NiL3cR12ibykGsukSNeX0aN5118Uh6nOjPKZk"
 CLIENT_SECRET = "8yqIuZx5BO34NUVtoPMkyUshh05W0X5xvCSvkibCYuxk6hL4rg5drvka7FR9OcGNAwgsAI9ry6I45RoxsA5lWZyz5OZiIAIxNqp7Hi32mEN0MZ8jOqjEE1F1Z70jnCj0"
-GROUP_ID = "a04551da-9541-4bf8-adfa-10f012e71c9f"
+# GROUP_ID = "a04551da-9541-4bf8-adfa-10f012e71c9f"
 TARGET_PRINTERS = ['Form4L-GentleHyena', 'Form4L-CandidNarwhal', 'Form4L-AquaDolphin', 'Form4L-GentleWildcat', 'Form4L-KhakiCoyote', 'Form4L-FocalGull', 'Form4L-RarePipit', 'Form4L-SportyHare', 'Form4L-HonestNestling', 'Form4L-QuickFox', 'Form4L-UnknownOx', 'Form4L-CalicoKestrel']
+
+# Pulling printer status, from this example: https://github.com/Formlabs/formlabs-api-python/blob/main/examples/hello-web-api.py
 
 def login_and_get_access_token():
     payload = {
