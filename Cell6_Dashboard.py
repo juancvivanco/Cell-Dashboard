@@ -1,7 +1,8 @@
+# A lot of slop so use with caution
+
 import requests
 import streamlit as st
 import time
-import os
 
 CLIENT_ID = st.secrets["CLIENT_ID"]
 CLIENT_SECRET = st.secrets["CLIENT_SECRET"]
