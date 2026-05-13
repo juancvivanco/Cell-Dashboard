@@ -60,60 +60,66 @@ def main():
     dashboard_placeholder = st.empty()
 
     while True:
-        # Check if 30 minutes have passed to refresh token
-        if time.time() - last_token_time > 1800:
+        if time.time() - last_token_time > 3000:
             try:
                 access_token = get_new_access_token()
                 last_token_time = time.time()
             except Exception as e:
                 pass 
 
-        # Fetch latest data
         status_data = request_all_printers_status(access_token)
         
-        # Draw UI inside placeholder
         with dashboard_placeholder.container():
             st.subheader("Live Printer Status")
             
-            # Loop through 3 rows
             for row in range(3):
-                # 4 columns for each row
                 cols = st.columns(4)
                 
-                # Loop through 4 columns
                 for col_idx in range(4):
                     printer_index = (row * 4) + col_idx
                     
                     if printer_index < len(TARGET_PRINTERS):
                         serial = TARGET_PRINTERS[printer_index]
                         
-                        # Printer data
                         printer = next((p for p in status_data if p.get("serial") == serial), None)
                         
-                        # Extract status
                         status = "Offline"
                         time_text = ""
                         
                         if printer:
                             p_status = printer.get("printer_status", {})
                             status = p_status.get("status", "Unknown")
+                            
+                            # Safely get current_run
                             current_run = p_status.get("current_print_run") or {}
-                            time_ms = current_run.get("estimated_time_remaining_ms")
+                            run_status = current_run.get("status", "").upper()
+                            
+                            # --- THE FIX: Hardware Build Plate Sensor ---
+                            # Check if there is a finished print sitting on the build plate
+                            bp_contents = p_status.get("build_platform_contents", "")
+                            if bp_contents == "BUILD_PLATFORM_CONTENTS_POST_PRINT":
+                                status = "Print Complete"
+                            # Otherwise, check the active run status for other overrides
+                            elif run_status in ["PREHEAT", "PRECOAT", "POSTCOAT", "PREPRINT"]:
+                                status = "Preparing"
+                            elif run_status == "WAITING_FOR_RESOLUTION":
+                                status = "Attention"
+                            elif run_status in ["ABORTED", "ERROR"]:
+                                status = "Error"
 
+                            # Extract Time Remaining if available
+                            time_ms = current_run.get("estimated_time_remaining_ms")
                             if time_ms:
                                 hours = time_ms // 3600000
                                 minutes = (time_ms % 3600000) // 60000
                                 time_text = f"\n\n**Time left:** {hours}h {minutes}m"
-
                             else:
                                 time_text = "\n\n&nbsp;"
 
                         display_name = serial.replace("Form4L-", "")
                         
-                        # Combine text for the box
                         box_text = f"**{display_name}**\n\n{status}{time_text}"
                         
-                        # Draw the native Streamlit colored box in the current column
                         with cols[col_idx]:
                             status_lower = status.lower()
                             if "printing" in status_lower or "preparing" in status_lower:
@@ -125,11 +131,9 @@ def main():
                             elif "idle" in status_lower or "ready" in status_lower:
                                 st.info(box_text, icon="🔵") 
                             else:
-                                # For Offline or Unknown, use a neutral bordered container
                                 with st.container(border=True):
                                     st.write(f"⚪ {box_text}")
 
-        # Wait 5 seconds before pulling data again
         time.sleep(5)
 
 if __name__ == "__main__":
