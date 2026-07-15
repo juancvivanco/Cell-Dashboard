@@ -78,10 +78,8 @@ def render_printer(serial, status_data, col):
             status = "Imprimiendo"
         elif run_status in ["PREHEAT", "PRECOAT", "POSTCOAT", "PREPRINT"]:
             status = "Preparando"
-        elif run_status == "WAITING_FOR_RESOLUTION":
+        elif run_status == ["WAITING_FOR_RESOLUTION", "CHECK_PRINTER", "ABORTED", "ERROR", "FAILED"]:
             status = "Revisar Impresora"
-        elif run_status in ["ABORTED", "ERROR", "FAILED"]:
-            status = "Error"
         elif run_status == "OFFLINE":
             status = "Desconectada"
 
@@ -107,7 +105,7 @@ def render_printer(serial, status_data, col):
     if time_ms:
         hours = time_ms // 3600000
         minutes = (time_ms % 3600000) // 60000
-        time_text = f"\n\nTiempo restante: {hours}h {minutes}m"
+        time_text = f"\n\nTermina en: {hours}h {minutes}m"
     else:
         # Uses a non-breaking space to keep the layout height identical
         time_text = "\n\n&nbsp;"
